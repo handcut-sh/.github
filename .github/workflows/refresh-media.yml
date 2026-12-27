@@ -1,0 +1,61 @@
+# Reusable workflow: regenerates deterministic icons and the 1280x640 social preview card
+# on Linux CI via the repo's refresh-media.sh (--skip-shots) and commits any drift back to
+# the default branch. Desktop window screenshots stay local (`cd site && bun run media`).
+name: Refresh Handcut Media
+
+on:
+  workflow_call:
+    inputs:
+      refresh_cmd:
+        required: true
+        type: string
+      commit_paths:
+        required: true
+        type: string
+      branch:
+        required: false
+        default: master
+        type: string
+      pages_workflow:
+        required: false
+        default: pages.yml
+        type: string
+
+jobs:
+  refresh:
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+      actions: write
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ inputs.branch }}
+      - uses: oven-sh/setup-bun@v2
+      - name: Install site dependencies
+        working-directory: site
+        run: bun install --frozen-lockfile
+      - name: Regenerate icons, social preview, and verify site build
+        run: ${{ inputs.refresh_cmd }}
+      - name: Commit refreshed media if changed
+        env:
+          GH_TOKEN: ${{ github.token }}
+          COMMIT_PATHS: ${{ inputs.commit_paths }}
+          BRANCH: ${{ inputs.branch }}
+          PAGES_WORKFLOW: ${{ inputs.pages_workflow }}
+        run: |
+          set -eu
+          # shellcheck disable=SC2086
+          if [ -z "$(git status --porcelain -- $COMMIT_PATHS)" ]; then
+            echo "Generated icons and social preview are already up to date."
+            exit 0
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          # shellcheck disable=SC2086
+          git add -- $COMMIT_PATHS
+          git commit -m "Refresh generated icons and social preview"
+          git push origin "HEAD:$BRANCH"
+          if [ -n "$PAGES_WORKFLOW" ]; then
+            gh workflow run "$PAGES_WORKFLOW" --repo "$GITHUB_REPOSITORY" --ref "$BRANCH" || true
+          fi
