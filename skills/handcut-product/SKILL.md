@@ -97,7 +97,11 @@ Every Handcut site uses the same architectural frame (ruled `.page`, `+` registr
   1. Add `site/social.json` (see `references/templates.md`) with `"mode": "product"` (or `"portal"`), product accent colors, icon path, and screenshot path.
   2. Add `"social": "bunx handcut-social --config social.json --out ../docs/social-preview.png"` to `site/package.json`.
   3. Run `cd site && bun run social` whenever screenshots or logos change, then visually inspect `docs/social-preview.png` with `read_file`. Remind the user to upload it in **Repo Settings → Social preview** (GitHub has no API for it).
-- **Repeatable screenshot refresh**: Keep a single refresh command per product (e.g. `tools/pictures/refresh.sh` or `scripts/video/shots.py`) that recaptures `docs/*.png` against deterministic demo data and chains `cd site && bun run social` so README images, website screenshots, and the OG card never drift out of sync.
+- **Unified media refresh contract (`refresh-media.sh` + `bun run media`)**: Every Handcut product exposes the same 4-step local refresh pipeline via `cd site && bun run media` (wired to `tools/pictures/refresh-media.sh` or `scripts/refresh-media.sh`, supporting `--skip-shots`):
+  1. Regenerate app icons (`.png`, `.ico`, `-dev.ico`, `.icns` with macOS rounded-square tile).
+  2. Recapture deterministic app screenshots (skipped with `--skip-shots`).
+  3. Regenerate `social-preview.png` via `cd site && bun run social`.
+  4. Copy assets and verify `cd site && bun run build`.
 
 ### 5. Package Managers (Homebrew & Scoop)
 
