@@ -143,3 +143,25 @@ end
     }
 }
 ```
+
+## 6. Social Preview Config (`site/social.json`)
+
+```json
+{
+  "mode": "product",
+  "slug": "mytool",
+  "kicker": "HANDCUT  /  CATEGORY",
+  "name": "MyTool",
+  "headlineTop": "Short punchy line.",
+  "headlineAccent": "Sharp payoff line.",
+  "description": "One crisp sentence covering what it does and why it is fast and native.",
+  "accent": "#2563eb",
+  "accentSoft": "#60a5fa",
+  "platforms": ["Windows", "WSL", "macOS", "Linux", "No Electron"],
+  "footer": "handcut-sh.github.io/mytool",
+  "icon": "../assets/mytool.png",
+  "screenshot": "../docs/screenshot.png"
+}
+```
+
+Run from `site/`: `bunx handcut-social --config social.json --out ../docs/social-preview.png`.

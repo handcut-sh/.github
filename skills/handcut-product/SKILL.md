@@ -93,21 +93,11 @@ Every Handcut site uses the same architectural frame (ruled `.page`, `+` registr
   ```sh
   bash <skill-dir>/scripts/encode-demo.sh input.mp4 site/public/media/<id>-demo
   ```
-- **1280×640 Social Preview (Open Graph)**: Generate `docs/social-preview.png` (used by both the website's `og:image` and GitHub Settings → Social preview) using the bundled `scripts/make-social-preview.ps1` renderer from WSL. **Important**: Always pass `< /dev/null` to `powershell.exe` in WSL so stdin does not hang, and pass pure ASCII in inline `.ps1` scripts (or `[char]0x...` for Unicode) because Windows PowerShell 5.1 reads UTF-8 without BOM as ANSI:
-  ```sh
-  powershell.exe -NoProfile -NonInteractive -ExecutionPolicy Bypass \
-    -File "$(wslpath -w <skill-dir>/scripts/make-social-preview.ps1)" \
-    -Name "ProductName" -Subtitle "" \
-    -HeadlineTop "First line." -HeadlineAccent "Second line." \
-    -Description "One concise sentence describing the product." \
-    -AccentHex "#b81128" \
-    -Pills "Windows,macOS,Linux,WSL,No Electron" \
-    -RepoSlug "handcut-sh/<product>" \
-    -IconPath "$(wslpath -w assets/icon.png)" \
-    -ShotPath "$(wslpath -w docs/screenshot.png)" \
-    -OutPath "$(wslpath -w docs/social-preview.png)" < /dev/null
-  ```
-  Always visually inspect the generated PNG with `read_file` before committing. Remind the user to upload `docs/social-preview.png` in **Repo Settings → Social preview** (GitHub has no API for it).
+- **1280×640 Social Preview (Open Graph)**: Every Handcut repo (and the portal) uses the cross-platform **`handcut-social`** CLI bundled in `@handcut/site-kit` (`@resvg/resvg-js` + bundled Geist TTFs — works identically on Linux, macOS, Windows, and CI with zero PowerShell or browser dependencies).
+  1. Add `site/social.json` (see `references/templates.md`) with `"mode": "product"` (or `"portal"`), product accent colors, icon path, and screenshot path.
+  2. Add `"social": "bunx handcut-social --config social.json --out ../docs/social-preview.png"` to `site/package.json`.
+  3. Run `cd site && bun run social` whenever screenshots or logos change, then visually inspect `docs/social-preview.png` with `read_file`. Remind the user to upload it in **Repo Settings → Social preview** (GitHub has no API for it).
+- **Repeatable screenshot refresh**: Keep a single refresh command per product (e.g. `tools/pictures/refresh.sh` or `scripts/video/shots.py`) that recaptures `docs/*.png` against deterministic demo data and chains `cd site && bun run social` so README images, website screenshots, and the OG card never drift out of sync.
 
 ### 5. Package Managers (Homebrew & Scoop)
 
