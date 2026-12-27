@@ -62,6 +62,8 @@ MinVersion={#MinVersion}
 Compression=lzma2
 SolidCompression=yes
 CloseApplications=yes
+; Makes Windows draw the shortcuts again: it keeps showing an older version's icon otherwise.
+ChangesAssociations=yes
 UninstallDisplayIcon={app}\{#ExeName}
 OutputDir={#OutputDir}
 OutputBaseFilename={#OutputPrefix}-{#AppVersion}-windows-x64-setup
