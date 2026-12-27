@@ -1,0 +1,17 @@
+name: Set the display of a Windows runner
+description: Gives it the size and scale that pictures of a window are made for. A runner starts with a small one at 100%.
+inputs:
+  width:
+    description: In pixels
+    default: '1920'
+  height:
+    description: In pixels
+    default: '1080'
+  scale:
+    description: In percent
+    default: '125'
+runs:
+  using: composite
+  steps:
+    - shell: pwsh
+      run: '& "$env:GITHUB_ACTION_PATH/display.ps1" -Width ${{ inputs.width }} -Height ${{ inputs.height }} -Scale ${{ inputs.scale }}'

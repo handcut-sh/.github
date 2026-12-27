@@ -1,6 +1,7 @@
 # Reusable workflow: regenerates deterministic icons and the 1280x640 social preview card
 # on Linux CI via the repo's refresh-media.sh (--skip-shots) and commits any drift back to
-# the default branch. Desktop window screenshots stay local (`cd site && bun run media`).
+# the default branch. Pictures of the window come from the caller: it takes them in a job
+# before this one and names the artifact, whose files have the paths they get in the repo.
 name: Refresh Handcut Media
 
 on:
@@ -15,6 +16,11 @@ on:
       branch:
         required: false
         default: master
+        type: string
+      pictures:
+        description: Artifact with new pictures and videos, if any
+        required: false
+        default: ''
         type: string
       pages_workflow:
         required: false
@@ -31,6 +37,53 @@ jobs:
       - uses: actions/checkout@v7
         with:
           ref: ${{ inputs.branch }}
+      - uses: actions/download-artifact@v8
+        if: inputs.pictures
+        with:
+          name: ${{ inputs.pictures }}
+          path: ${{ runner.temp }}/pictures
+      - uses: astral-sh/setup-uv@v7
+        if: inputs.pictures
+      # No two pictures of the same window are equal to the last pixel: a scan takes 0.1 s or
+      # 0.2 s. Only those that look different are taken over, so master does not fill up.
+      - name: Take over the pictures that changed
+        if: inputs.pictures
+        env:
+          PICTURES: ${{ runner.temp }}/pictures
+        run: |
+          uv run --no-project --with pillow python - <<'PY'
+          import os, pathlib, shutil
+          from PIL import Image, ImageChops, ImageSequence
+
+          def frames(path):
+              return [f.convert("RGBA") for f in ImageSequence.Iterator(Image.open(path))]
+
+          def difference(old, new):
+              """How many pixels look different, in the frame where most do."""
+              a, b = frames(old), frames(new)
+              if [f.size for f in a] != [f.size for f in b]:
+                  return a[0].width * a[0].height
+              most = 0
+              for x, y in zip(a, b):
+                  bands = ImageChops.difference(x, y).split()
+                  worst = bands[0]
+                  for band in bands[1:]:
+                      worst = ImageChops.lighter(worst, band)
+                  most = max(most, sum(worst.histogram()[25:]))
+              return most
+
+          new = pathlib.Path(os.environ["PICTURES"])
+          for file in sorted(p for p in new.rglob("*") if p.is_file()):
+              old = file.relative_to(new)
+              if old.suffix in (".png", ".gif") and old.exists():
+                  pixels = difference(old, file)
+                  print(f"{old}: {pixels} pixels differ")
+                  if pixels < 200:
+                      continue
+              print(f"{old}: new")
+              old.parent.mkdir(parents=True, exist_ok=True)
+              shutil.copyfile(file, old)
+          PY
       - uses: oven-sh/setup-bun@v2
       - name: Install site dependencies
         working-directory: site
@@ -47,15 +100,16 @@ jobs:
           set -eu
           # shellcheck disable=SC2086
           if [ -z "$(git status --porcelain -- $COMMIT_PATHS)" ]; then
-            echo "Generated icons and social preview are already up to date."
+            echo "Everything is up to date."
             exit 0
           fi
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           # shellcheck disable=SC2086
           git add -- $COMMIT_PATHS
-          git commit -m "Refresh generated icons and social preview"
-          git push origin "HEAD:$BRANCH"
+          git commit -m "Refresh pictures and icons"
+          # Somebody may have pushed in the meantime.
+          git push origin "HEAD:$BRANCH" || { git pull --rebase origin "$BRANCH" && git push origin "HEAD:$BRANCH"; }
           if [ -n "$PAGES_WORKFLOW" ]; then
             gh workflow run "$PAGES_WORKFLOW" --repo "$GITHUB_REPOSITORY" --ref "$BRANCH" || true
           fi
