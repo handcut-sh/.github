@@ -58,6 +58,7 @@ Use whichever sections apply to the user's request. Read [references/templates.m
 3. **Community files**:
    - `.github/ISSUE_TEMPLATE/` (`bug-report.yml`, `feature-request.yml`, product-specific forms, `config.yml` linking to Discussions)
    - `.github/PULL_REQUEST_TEMPLATE.md`
+   - `LICENSE`: every Handcut repo is **MIT** with the same text (`Copyright (c) <year> Handcut`), except `brand`, whose logos stay unlicensed. Keep the README, site, package metadata and `site-kit`'s `src/lib/products.ts` in line with it.
    - `SECURITY.md` pointing to `https://github.com/handcut-sh/<product>/security/advisories/new`
    - `.github/release.yml` for categorized release notes
 4. **README.md**:

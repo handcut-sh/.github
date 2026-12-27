@@ -52,3 +52,7 @@ Install the Handcut product pipeline skill globally for Codex, Claude Code, and 
 ```sh
 npx skills add handcut-sh/.github -s handcut-product -g -y
 ```
+
+## License
+
+[MIT](LICENSE)
