@@ -124,4 +124,10 @@ All Handcut repos follow one shared release contract (hosted in **`handcut-sh/.g
 
 ### 6. Personal Profile Sync
 
-When launching a major new Handcut product, also check `denizguzel/denizguzel` (`README.md`) to list it under the **Handcut — Fast, Native Tools** section.
+When a new Handcut product is launched, add it to the `README.md` of `denizguzel/denizguzel`, in the table under **Handcut**:
+
+- One cell for each app, two to a row and four at most. The portal lists them all, and "All Handcut tools" links there.
+- The cell holds the app's social preview card from its own repository (a `raw.githubusercontent.com/.../master/...` address, so it stays up to date), one sentence, and the links Website, Code and Download.
+- Do not write how many apps there are.
+- Side projects outside of Handcut are rows of the table under **Side projects**, four at most.
+- Remind the owner to pin the new repository: GitHub has no API for pins, and shows six. Handcut apps go before side projects.
