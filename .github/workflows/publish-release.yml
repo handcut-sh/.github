@@ -1,0 +1,111 @@
+# Reusable workflow: creates SHA256SUMS, publishes a GitHub Release from artifacts,
+# and optionally bumps handcut-sh/scoop-bucket (Windows) and handcut-sh/homebrew-tap (macOS).
+name: Publish Handcut Release
+
+on:
+  workflow_call:
+    inputs:
+      app_name:
+        required: true
+        type: string
+      app_slug:
+        required: true
+        type: string
+      tag:
+        required: true
+        type: string
+      artifact_pattern:
+        required: true
+        type: string
+      notes:
+        required: false
+        default: ""
+        type: string
+      prerelease:
+        required: false
+        default: false
+        type: boolean
+      scoop_asset_name:
+        required: false
+        default: ""
+        type: string
+      homebrew_dmg_name:
+        required: false
+        default: ""
+        type: string
+    secrets:
+      tap_token:
+        required: false
+
+jobs:
+  publish:
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    outputs:
+      version: ${{ steps.meta.outputs.version }}
+      scoop_sha: ${{ steps.sums.outputs.scoop_sha }}
+      homebrew_sha: ${{ steps.sums.outputs.homebrew_sha }}
+    steps:
+      - uses: actions/download-artifact@v8.0.2
+        with:
+          pattern: ${{ inputs.artifact_pattern }}
+          path: release
+          merge-multiple: true
+      - id: meta
+        run: |
+          ver="${{ inputs.tag }}"
+          echo "version=${ver#v}" >> "$GITHUB_OUTPUT"
+      - id: sums
+        run: |
+          set -eu
+          (cd release && sha256sum -- * > SHA256SUMS)
+          cat release/SHA256SUMS
+          if [ -n "${{ inputs.scoop_asset_name }}" ] && [ -f "release/${{ inputs.scoop_asset_name }}" ]; then
+            sha=$(awk -v f="${{ inputs.scoop_asset_name }}" '$2 == f {print $1}' release/SHA256SUMS)
+            echo "scoop_sha=$sha" >> "$GITHUB_OUTPUT"
+          fi
+          if [ -n "${{ inputs.homebrew_dmg_name }}" ] && [ -f "release/${{ inputs.homebrew_dmg_name }}" ]; then
+            sha=$(awk -v f="${{ inputs.homebrew_dmg_name }}" '$2 == f {print $1}' release/SHA256SUMS)
+            echo "homebrew_sha=$sha" >> "$GITHUB_OUTPUT"
+          fi
+      - name: Create GitHub Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          NOTES: ${{ inputs.notes }}
+        run: |
+          set -eu
+          args=(--verify-tag --title "${{ inputs.app_name }} ${{ steps.meta.outputs.version }}")
+          if [ "${{ inputs.prerelease }}" = "true" ]; then
+            args+=(--prerelease)
+          fi
+          if [ -n "$NOTES" ]; then
+            printf '%s\n' "$NOTES" > notes.md
+            args+=(--notes-file notes.md)
+          else
+            args+=(--generate-notes)
+          fi
+          gh release create "${{ inputs.tag }}" release/* "${args[@]}"
+
+  scoop:
+    if: ${{ !inputs.prerelease && inputs.scoop_asset_name != '' && needs.publish.outputs.scoop_sha != '' }}
+    needs: publish
+    uses: handcut-sh/.github/.github/workflows/update-scoop.yml@main
+    with:
+      app: ${{ inputs.app_slug }}
+      version: ${{ needs.publish.outputs.version }}
+      url: "https://github.com/${{ github.repository }}/releases/download/${{ inputs.tag }}/${{ inputs.scoop_asset_name }}"
+      sha256: ${{ needs.publish.outputs.scoop_sha }}
+    secrets:
+      token: ${{ secrets.tap_token }}
+
+  homebrew:
+    if: ${{ !inputs.prerelease && inputs.homebrew_dmg_name != '' && needs.publish.outputs.homebrew_sha != '' }}
+    needs: publish
+    uses: handcut-sh/.github/.github/workflows/update-homebrew.yml@main
+    with:
+      cask: ${{ inputs.app_slug }}
+      version: ${{ needs.publish.outputs.version }}
+      sha256: ${{ needs.publish.outputs.homebrew_sha }}
+    secrets:
+      token: ${{ secrets.tap_token }}

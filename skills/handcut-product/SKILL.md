@@ -17,15 +17,18 @@ description: >-
 
 All public desktop tools built under **[Handcut](https://github.com/handcut-sh)** share one brand language, one website design system, and one package distribution pipeline so every new product ships looking cohesive from day one.
 
+> **Language rule:** All public repository code, comments, commit messages, docs, and asset names under `handcut-sh` must be in **English** (never Turkish).
+
 ## Ecosystem Map
 
 | Repository | Role | Live URL |
 |---|---|---|
+| `handcut-sh/brand` | Canonical logos (original + monochrome SVGs/PNGs), `tokens.json`, product icons, brand guide | — |
 | `handcut-sh/site-kit` | Shared Astro + Tailwind v4 design system, Bayer 8×8 dither engine, components, and central `products.ts` catalog | — |
 | `handcut-sh/handcut-sh.github.io` | Handcut brand portal (reads `products.ts` from `site-kit`) | `https://handcut-sh.github.io/` |
 | `handcut-sh/homebrew-tap` | Shared macOS Homebrew casks (`brew install --cask handcut-sh/tap/<id>`) | — |
 | `handcut-sh/scoop-bucket` | Shared Windows Scoop manifests (`scoop install handcut/<id>`) | — |
-| `handcut-sh/.github` | Org-wide reusable GitHub Actions (`update-homebrew.yml`, `update-scoop.yml`) | — |
+| `handcut-sh/.github` | Org-wide reusable GitHub Actions (`update-homebrew.yml`, `update-scoop.yml`) and this skill (`skills/handcut-product/`) | — |
 | `handcut-sh/<product>` | Product repo (owns its own code, `site/`, screenshots/demos, and GitHub Pages at `/<product>/`) | `https://handcut-sh.github.io/<product>/` |
 
 ---
@@ -66,8 +69,8 @@ Use whichever sections apply to the user's request. Read [references/templates.m
 
 Every Handcut site uses the same architectural frame (ruled `.page`, `+` registration crosshairs, Geist + Geist Mono, numbered `01 / KICKER` sections, Bayer 8×8 dither canvas, adaptive light/dark) and differentiates solely by **three ink tokens + its geometric dither mark**:
 
-1. Pick a distinct signature ink color not used by existing products (`Tenon` = teal `#0f7a6f`, `Shinku` = crimson `#b81128`).
-2. Add the product to **`handcut-sh/site-kit`** in `src/lib/products.ts` (and optionally add its geometric dither mark to `src/scripts/dither.ts`), commit, and push `main`.
+1. Pick a distinct signature ink color not used by existing products (`Tenon` = teal `#0f7a6f`, `Shinku` = crimson `#b81128`), and record it in **`handcut-sh/brand`** (`tokens.json`, `README.md`, and `products/<id>/` icons — always include original and monochrome ink variants when adding brand marks).
+2. Add the product to **`handcut-sh/site-kit`** in `src/lib/products.ts` (and add its geometric dither mark to `src/scripts/dither.ts`), commit, and push `main`.
    - Adding it to `products.ts` automatically surfaces it on the Handcut portal (`handcut-sh.github.io`) and in sibling product footers once they update their lockfile.
 3. In `<product>/site/`:
    - Depend on `"@handcut/site-kit": "github:handcut-sh/site-kit#main"`, `astro`, `tailwindcss`, `@tailwindcss/vite`.
@@ -90,7 +93,7 @@ Every Handcut site uses the same architectural frame (ruled `.page`, `+` registr
   ```sh
   bash <skill-dir>/scripts/encode-demo.sh input.mp4 site/public/media/<id>-demo
   ```
-- **1280×640 Social Preview (Open Graph)**: Generate `docs/social-preview.png` (used by both the website's `og:image` and GitHub Settings → Social preview) using the bundled `scripts/make-social-preview.ps1` renderer from WSL. **Important**: Always pass `< /dev/null` to `powershell.exe` in WSL so stdin does not hang:
+- **1280×640 Social Preview (Open Graph)**: Generate `docs/social-preview.png` (used by both the website's `og:image` and GitHub Settings → Social preview) using the bundled `scripts/make-social-preview.ps1` renderer from WSL. **Important**: Always pass `< /dev/null` to `powershell.exe` in WSL so stdin does not hang, and pass pure ASCII in inline `.ps1` scripts (or `[char]0x...` for Unicode) because Windows PowerShell 5.1 reads UTF-8 without BOM as ANSI:
   ```sh
   powershell.exe -NoProfile -NonInteractive -ExecutionPolicy Bypass \
     -File "$(wslpath -w <skill-dir>/scripts/make-social-preview.ps1)" \
@@ -114,6 +117,15 @@ Once a GitHub Release with `SHA256SUMS` exists:
 3. Add `bucket/<product>.json` to **`handcut-sh/scoop-bucket`** (Windows portable `.zip` or `.exe#/<bin>.exe` + `bin` + `shortcuts` + `checkver` + `autoupdate`).
 4. Update both repos' `README.md` tables.
 5. For automated updates on future releases, call `handcut-sh/.github/.github/workflows/update-homebrew.yml@main` and `update-scoop.yml@main` from the product's release workflow.
+
+
+### 5b. Standardized Release & Packaging Pipeline
+
+All Handcut repos follow one shared release contract (hosted in **`handcut-sh/.github`**) with **zero backward-compatibility URLs** to personal accounts (`denizguzel`):
+
+- **Release download URLs**: Always `https://github.com/handcut-sh/<product>/releases/...` in source code, in-app updaters, tests, installers, and packaging metadata (`Maintainer: Handcut <handcut-sh@users.noreply.github.com>`).
+- **Windows Inno Setup (`.iss`)**: Follow `handcut-sh/.github/templates/handcut-windows.iss` (per-user `{userpf}\<AppName>`, `PrivilegesRequired=lowest`, `UsePreviousPrivileges=no`, `AppPublisher=Handcut`, `AppPublisherURL`/`AppSupportURL`/`AppUpdatesURL`, `Compression=lzma2`, `CloseApplications=yes`, English + Turkish languages, `[UninstallDelete]` for updater `.old`/`.new`/`.update-old`/`.update`, and `taskkill` on uninstall).
+- **Reusable release workflows**: Use `handcut-sh/.github/.github/workflows/publish-release.yml@main`, `update-homebrew.yml@main`, and `update-scoop.yml@main` so `SHA256SUMS`, GitHub Releases, Homebrew casks, and Scoop manifests stay identical across products.
 
 ### 6. Personal Profile Sync
 
