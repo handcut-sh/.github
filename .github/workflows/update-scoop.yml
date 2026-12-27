@@ -1,0 +1,61 @@
+# Reusable workflow: updates a manifest's version, url, and hash in handcut-sh/scoop-bucket.
+# Requires a PAT secret (e.g. TAP_TOKEN) with contents:write on handcut-sh/scoop-bucket.
+name: Update Scoop Manifest
+
+on:
+  workflow_call:
+    inputs:
+      app:
+        required: true
+        type: string
+      version:
+        required: true
+        type: string
+      url:
+        required: true
+        type: string
+      sha256:
+        required: true
+        type: string
+    secrets:
+      token:
+        required: true
+
+jobs:
+  bump:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          repository: handcut-sh/scoop-bucket
+          token: ${{ secrets.token }}
+      - name: Update manifest
+        env:
+          APP: ${{ inputs.app }}
+          VER: ${{ inputs.version }}
+          URL: ${{ inputs.url }}
+          SHA: ${{ inputs.sha256 }}
+        run: |
+          set -eu
+          file="bucket/${APP}.json"
+          test -f "$file"
+          python3 - <<'PY'
+          import json, os
+          p = f"bucket/{os.environ['APP']}.json"
+          with open(p) as f:
+              d = json.load(f)
+          d["version"] = os.environ["VER"]
+          d["architecture"]["64bit"]["url"] = os.environ["URL"]
+          d["architecture"]["64bit"]["hash"] = os.environ["SHA"]
+          with open(p, "w") as f:
+              json.dump(d, f, indent=4)
+              f.write("\n")
+          PY
+          if git diff --quiet -- "$file"; then
+            echo "No changes to $file"
+            exit 0
+          fi
+          git config user.name "handcut-bot"
+          git config user.email "bot@handcut.sh"
+          git commit -am "Update ${APP} to ${VER}"
+          git push origin main

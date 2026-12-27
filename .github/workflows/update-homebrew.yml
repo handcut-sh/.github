@@ -1,0 +1,47 @@
+# Reusable workflow: updates a cask's version and sha256 in handcut-sh/homebrew-tap.
+# Requires a PAT secret (e.g. TAP_TOKEN) with contents:write on handcut-sh/homebrew-tap.
+name: Update Homebrew Cask
+
+on:
+  workflow_call:
+    inputs:
+      cask:
+        required: true
+        type: string
+      version:
+        required: true
+        type: string
+      sha256:
+        required: true
+        type: string
+    secrets:
+      token:
+        required: true
+
+jobs:
+  bump:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          repository: handcut-sh/homebrew-tap
+          token: ${{ secrets.token }}
+      - name: Update cask version and checksum
+        env:
+          CASK: ${{ inputs.cask }}
+          VER: ${{ inputs.version }}
+          SHA: ${{ inputs.sha256 }}
+        run: |
+          set -eu
+          file="Casks/${CASK}.rb"
+          test -f "$file"
+          sed -i "s/^  version \".*\"/  version \"${VER}\"/" "$file"
+          sed -i "s/^  sha256 \".*\"/  sha256 \"${SHA}\"/" "$file"
+          if git diff --quiet -- "$file"; then
+            echo "No changes to $file"
+            exit 0
+          fi
+          git config user.name "handcut-bot"
+          git config user.email "bot@handcut.sh"
+          git commit -am "Update ${CASK} to ${VER}"
+          git push origin main
