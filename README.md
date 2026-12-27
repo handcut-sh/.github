@@ -44,3 +44,11 @@ Both workflows require a fine-grained PAT (`TAP_TOKEN`) stored as an organizatio
 3. **Social preview:** Generate a 1280×640 `docs/social-preview.png` and upload it in GitHub Repo Settings → Social preview.
 4. **Packages:** Add a cask in [`handcut-sh/homebrew-tap`](https://github.com/handcut-sh/homebrew-tap) and a manifest in [`handcut-sh/scoop-bucket`](https://github.com/handcut-sh/scoop-bucket).
 5. **Discoverability:** Set description, homepage, topics (up to 20), labels, Discussions, `.github/ISSUE_TEMPLATE/`, `SECURITY.md`, and `.github/release.yml`.
+
+## Agent Skill (`handcut-product`)
+
+Install the Handcut product pipeline skill globally for Codex, Claude Code, and Antigravity on any machine:
+
+```sh
+npx skills add handcut-sh/.github -s handcut-product -g -y
+```

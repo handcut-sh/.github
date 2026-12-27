@@ -1,0 +1,120 @@
+---
+name: handcut-product
+description: >-
+  End-to-end brand, website, packaging, and GitHub discoverability playbook for
+  Handcut (handcut-sh) open-source desktop tools (Shinku, Tenon, and future
+  products). Use this skill whenever onboarding a new repo to handcut-sh,
+  building or updating a product website with @handcut/site-kit, adding a
+  product to the Handcut portal (handcut-sh.github.io), publishing Homebrew
+  casks (handcut-sh/homebrew-tap) or Scoop manifests (handcut-sh/scoop-bucket),
+  configuring GitHub topics/labels/templates/release notes, encoding demo
+  videos, or generating a 1280x640 Open Graph social preview card — even if
+  the user just says "yeni ürünü yayına hazırla", "discoverability artır",
+  "site kur", "brew/scoop ekle", or "markaya taşı".
+---
+
+# Handcut Product Pipeline
+
+All public desktop tools built under **[Handcut](https://github.com/handcut-sh)** share one brand language, one website design system, and one package distribution pipeline so every new product ships looking cohesive from day one.
+
+## Ecosystem Map
+
+| Repository | Role | Live URL |
+|---|---|---|
+| `handcut-sh/site-kit` | Shared Astro + Tailwind v4 design system, Bayer 8×8 dither engine, components, and central `products.ts` catalog | — |
+| `handcut-sh/handcut-sh.github.io` | Handcut brand portal (reads `products.ts` from `site-kit`) | `https://handcut-sh.github.io/` |
+| `handcut-sh/homebrew-tap` | Shared macOS Homebrew casks (`brew install --cask handcut-sh/tap/<id>`) | — |
+| `handcut-sh/scoop-bucket` | Shared Windows Scoop manifests (`scoop install handcut/<id>`) | — |
+| `handcut-sh/.github` | Org-wide reusable GitHub Actions (`update-homebrew.yml`, `update-scoop.yml`) | — |
+| `handcut-sh/<product>` | Product repo (owns its own code, `site/`, screenshots/demos, and GitHub Pages at `/<product>/`) | `https://handcut-sh.github.io/<product>/` |
+
+---
+
+## Step-by-Step Playbook for a New or Existing Product
+
+Use whichever sections apply to the user's request. Read [references/templates.md](references/templates.md) when you need exact YAML/Ruby/JSON templates.
+
+### 1. Repository Ownership & Naming Conventions
+
+- Transfer or create the repo under **`handcut-sh/<product>`** (`gh api -X POST repos/<old>/<product>/transfer -f new_owner=handcut-sh`).
+- Update local git remote: `git remote set-url origin git@github.com:handcut-sh/<product>.git`.
+- Platform packaging identifiers:
+  - **macOS `CFBundleIdentifier`**: `io.github.handcut-sh.<product>` *(until a custom domain is attached)*
+  - **Windows installer**: `AppPublisher=Handcut`, `AppPublisherURL=https://github.com/handcut-sh/<product>`
+  - **Linux `.deb` / `.rpm`**: `Maintainer: Handcut <denizguzel@users.noreply.github.com>`, `Homepage: https://github.com/handcut-sh/<product>`
+  - Update any auto-updater URLs and release scripts pointing to the old owner, then run tests.
+
+### 2. GitHub Discoverability & Community Standards
+
+1. **Repo metadata** via `gh repo edit handcut-sh/<product>`:
+   - **Description** (~120–160 chars): lead with what it is, platforms (`Windows, macOS, Linux, WSL`), and its single sharpest differentiator.
+   - **Homepage**: `https://handcut-sh.github.io/<product>/`
+   - **Topics** (use up to 20 high-intent, honest tags — never tag a language the repo isn't written in; always include `cross-platform`, `desktop-app`, `developer-tools`, `windows`, `macos`, `linux`, `wsl` where applicable).
+   - **Features**: `--enable-discussions=true --enable-wiki=false` (avoid empty Wiki tabs).
+2. **Labels**: Keep the 10 GitHub defaults and add platform + domain labels (`windows`, `macos`, `linux`, `wsl`, `performance`, `ui`, `packaging`, plus product-specific ones like `safety` or `app-rule`). See [references/templates.md](references/templates.md).
+3. **Community files**:
+   - `.github/ISSUE_TEMPLATE/` (`bug-report.yml`, `feature-request.yml`, product-specific forms, `config.yml` linking to Discussions)
+   - `.github/PULL_REQUEST_TEMPLATE.md`
+   - `SECURITY.md` pointing to `https://github.com/handcut-sh/<product>/security/advisories/new`
+   - `.github/release.yml` for categorized release notes
+4. **README.md**:
+   - Include natural search keywords (e.g. "disk usage analyzer", "Git client", "treemap") without losing the author's crisp voice.
+   - Link the website, latest release, Homebrew + Scoop install snippets, and a short `## More from Handcut` section linking sibling products.
+   - **Note on Blood repos**: Do not add `.gitattributes` `linguist-detectable=false` hacks for Blood projects; the author prefers waiting for native Linguist support.
+
+### 3. Product Website (`<product>/site/` on `@handcut/site-kit`)
+
+Every Handcut site uses the same architectural frame (ruled `.page`, `+` registration crosshairs, Geist + Geist Mono, numbered `01 / KICKER` sections, Bayer 8×8 dither canvas, adaptive light/dark) and differentiates solely by **three ink tokens + its geometric dither mark**:
+
+1. Pick a distinct signature ink color not used by existing products (`Tenon` = teal `#0f7a6f`, `Shinku` = crimson `#b81128`).
+2. Add the product to **`handcut-sh/site-kit`** in `src/lib/products.ts` (and optionally add its geometric dither mark to `src/scripts/dither.ts`), commit, and push `main`.
+   - Adding it to `products.ts` automatically surfaces it on the Handcut portal (`handcut-sh.github.io`) and in sibling product footers once they update their lockfile.
+3. In `<product>/site/`:
+   - Depend on `"@handcut/site-kit": "github:handcut-sh/site-kit#main"`, `astro`, `tailwindcss`, `@tailwindcss/vite`.
+   - **Critical Tailwind v4 detail**: In `site/src/styles/global.css`, ALWAYS include:
+     ```css
+     @import "@handcut/site-kit/styles/base.css";
+     @source "../../node_modules/@handcut/site-kit/src";
+     ```
+     Without `@source`, Tailwind v4 ignores utility classes inside `node_modules/@handcut/site-kit/src`.
+   - Override only `--primary`, `--primary-foreground`, `--link`, `--dither` in `:root` and `@media (prefers-color-scheme: dark)`.
+   - Use `@handcut/site-kit/components/{Header,Footer,Section,Download,Icon,Crop}.astro` and call `initDither()` + `initDownload({ repoSlug, files })`.
+   - Set `base: "/<product>"` in `astro.config.mjs`.
+   - Add `.github/workflows/pages.yml` (Bun + `actions/deploy-pages@v5`) and enable Pages in workflow mode:
+     `gh api -X POST repos/handcut-sh/<product>/pages -f build_type=workflow`.
+4. Trigger a rebuild of `handcut-sh/handcut-sh.github.io` after bumping `bun.lock` there so the portal shows the new product card.
+
+### 4. Demo Videos & 1280×640 Social Preview
+
+- **Demo videos**: Use the Handcut standard (`public/media/<id>-demo.{webm,mp4}` + `*-poster.jpg`, muted autoplay loop with `prefers-reduced-motion` fallback). Encode any raw capture with the bundled `scripts/encode-demo.sh` inside this skill directory:
+  ```sh
+  bash <skill-dir>/scripts/encode-demo.sh input.mp4 site/public/media/<id>-demo
+  ```
+- **1280×640 Social Preview (Open Graph)**: Generate `docs/social-preview.png` (used by both the website's `og:image` and GitHub Settings → Social preview) using the bundled `scripts/make-social-preview.ps1` renderer from WSL. **Important**: Always pass `< /dev/null` to `powershell.exe` in WSL so stdin does not hang:
+  ```sh
+  powershell.exe -NoProfile -NonInteractive -ExecutionPolicy Bypass \
+    -File "$(wslpath -w <skill-dir>/scripts/make-social-preview.ps1)" \
+    -Name "ProductName" -Subtitle "" \
+    -HeadlineTop "First line." -HeadlineAccent "Second line." \
+    -Description "One concise sentence describing the product." \
+    -AccentHex "#b81128" \
+    -Pills "Windows,macOS,Linux,WSL,No Electron" \
+    -RepoSlug "handcut-sh/<product>" \
+    -IconPath "$(wslpath -w assets/icon.png)" \
+    -ShotPath "$(wslpath -w docs/screenshot.png)" \
+    -OutPath "$(wslpath -w docs/social-preview.png)" < /dev/null
+  ```
+  Always visually inspect the generated PNG with `read_file` before committing. Remind the user to upload `docs/social-preview.png` in **Repo Settings → Social preview** (GitHub has no API for it).
+
+### 5. Package Managers (Homebrew & Scoop)
+
+Once a GitHub Release with `SHA256SUMS` exists:
+1. Fetch exact SHA256 hashes from the release (`gh release view v<ver> -R handcut-sh/<product>`).
+2. Add `Casks/<product>.rb` to **`handcut-sh/homebrew-tap`** (macOS `.dmg` + `livecheck` + `binary` shim + unsigned `caveats` if not notarized).
+3. Add `bucket/<product>.json` to **`handcut-sh/scoop-bucket`** (Windows portable `.zip` or `.exe#/<bin>.exe` + `bin` + `shortcuts` + `checkver` + `autoupdate`).
+4. Update both repos' `README.md` tables.
+5. For automated updates on future releases, call `handcut-sh/.github/.github/workflows/update-homebrew.yml@main` and `update-scoop.yml@main` from the product's release workflow.
+
+### 6. Personal Profile Sync
+
+When launching a major new Handcut product, also check `denizguzel/denizguzel` (`README.md`) to list it under the **Handcut — Fast, Native Tools** section.
