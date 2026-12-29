@@ -97,13 +97,48 @@ Type: files; Name: "{app}\{#ExeName}.update-old"
 Type: filesandordirs; Name: "{app}\{#ExeName}.update"
 
 [Code]
-#ifdef LegacyUninstallKey
+// Touches any pinned taskbar shortcut pointing at the installed executable so Windows 10/11
+// re-reads its updated icon when ChangesAssociations notifies Explorer right after.
+procedure RefreshTaskbarIcon();
+var
+  ScriptPath: String;
+  Script: String;
+  Code: Integer;
+begin
+  ScriptPath := ExpandConstant('{tmp}\handcut-refresh-icon.ps1');
+  Script :=
+    'param([string]$TargetExe)' + #13#10 +
+    'try {' + #13#10 +
+    '  $tb = Join-Path $env:APPDATA "Microsoft\Internet Explorer\Quick Launch\User Pinned\TaskBar"' + #13#10 +
+    '  $ws = New-Object -ComObject WScript.Shell' + #13#10 +
+    '  Get-ChildItem -LiteralPath $tb -Filter "*.lnk" -ErrorAction SilentlyContinue | ForEach-Object {' + #13#10 +
+    '    $s = $ws.CreateShortcut($_.FullName)' + #13#10 +
+    '    if ($s.TargetPath -ieq $TargetExe) { $s.Save() }' + #13#10 +
+    '  }' + #13#10 +
+    '} catch {}' + #13#10;
+  if SaveStringToFile(ScriptPath, Script, False) then
+  begin
+    Exec(
+      ExpandConstant('{sys}\WindowsPowerShell\v1.0\powershell.exe'),
+      '-NoProfile -NonInteractive -ExecutionPolicy Bypass -File "' + ScriptPath + '" "' +
+      ExpandConstant('{app}\{#ExeName}') + '"',
+      '', SW_HIDE, ewWaitUntilTerminated, Code
+    );
+    DeleteFile(ScriptPath);
+  end;
+  Exec(ExpandConstant('{sys}\ie4uinit.exe'), '-show', '', SW_HIDE, ewWaitUntilTerminated, Code);
+end;
+
 procedure CurStepChanged(CurStep: TSetupStep);
 begin
   if CurStep = ssPostInstall then
+  begin
+#ifdef LegacyUninstallKey
     RegDeleteKeyIncludingSubkeys(HKCU, '{#LegacyUninstallKey}');
-end;
 #endif
+    RefreshTaskbarIcon();
+  end;
+end;
 
 procedure StopApp();
 var
